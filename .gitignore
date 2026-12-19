@@ -1,0 +1,15 @@
+bin/
+obj/
+.vs/
+
+*.user
+*.suo
+*.cache
+*.log
+*.tmp
+*.bak
+
+TestResults/
+
+Thumbs.db
+Desktop.ini

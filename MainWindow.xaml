@@ -1,0 +1,315 @@
+<Window x:Class="AudioEditor.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:AudioEditor"
+        Title="Audio Workshop" Icon="Assets/AudioWorkshop.ico" Height="700" Width="1100"
+        MinHeight="540" MinWidth="780"
+        WindowStartupLocation="CenterScreen"
+        Background="#101419" Foreground="#E9EEF4"
+        PreviewKeyDown="Window_PreviewKeyDown">
+    <Window.Resources>
+        <ControlTemplate
+            x:Key="{ComponentResourceKey TypeInTargetAssembly={x:Type MenuItem}, ResourceId=TopLevelHeaderTemplateKey}"
+            TargetType="{x:Type MenuItem}">
+            <Grid SnapsToDevicePixels="True">
+                <Border x:Name="HeaderBorder" Background="{TemplateBinding Background}">
+                    <ContentPresenter ContentSource="Header"
+                                      RecognizesAccessKey="True"
+                                      Margin="{TemplateBinding Padding}"
+                                      SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                </Border>
+                <Popup x:Name="PART_Popup"
+                       HorizontalOffset="1" VerticalOffset="-1"
+                       AllowsTransparency="True"
+                       Placement="Bottom"
+                       IsOpen="{Binding Path=IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}"
+                       Focusable="False"
+                       PopupAnimation="{DynamicResource {x:Static SystemParameters.MenuPopupAnimationKey}}">
+                    <Border Background="#FFF5F5F5" BorderThickness="0">
+                        <ItemsPresenter Margin="2"
+                                        KeyboardNavigation.TabNavigation="Cycle"
+                                        KeyboardNavigation.DirectionalNavigation="Cycle"
+                                        SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"
+                                        Grid.IsSharedSizeScope="True" />
+                    </Border>
+                </Popup>
+            </Grid>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsHighlighted" Value="True">
+                    <Setter TargetName="HeaderBorder" Property="Background" Value="#D6D6D6" />
+                </Trigger>
+                <Trigger Property="IsSubmenuOpen" Value="True">
+                    <Setter TargetName="HeaderBorder" Property="Background" Value="#D6D6D6" />
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Foreground" Value="#777777" />
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+        <Style x:Key="SubmenuItemStyle" TargetType="{x:Type MenuItem}">
+            <Setter Property="Padding" Value="8,2,4,2" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type MenuItem}">
+                        <Border x:Name="ItemBorder" Background="{TemplateBinding Background}">
+                            <Grid Margin="{TemplateBinding Padding}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"
+                                                      SharedSizeGroup="MenuLabelColumn" />
+                                    <ColumnDefinition Width="Auto"
+                                                      SharedSizeGroup="MenuGestureColumn" />
+                                </Grid.ColumnDefinitions>
+                                <ContentPresenter ContentSource="Header"
+                                                  RecognizesAccessKey="True"
+                                                  VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1"
+                                           Text="{TemplateBinding InputGestureText}"
+                                           Margin="28,0,8,0"
+                                           VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background"
+                                        Value="#D6D6D6" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Foreground" Value="#777777" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="NestedSubmenuHeaderStyle" TargetType="{x:Type MenuItem}">
+            <Setter Property="Padding" Value="8,2,4,2" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type MenuItem}">
+                        <Grid>
+                            <Border x:Name="ItemBorder" Background="{TemplateBinding Background}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ContentPresenter ContentSource="Header"
+                                                      RecognizesAccessKey="True"
+                                                      Margin="{TemplateBinding Padding}"
+                                                      VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="›"
+                                               Margin="12,0,8,0"
+                                               VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+                            <Popup x:Name="PART_Popup"
+                                   HorizontalOffset="-1" VerticalOffset="-2"
+                                   AllowsTransparency="True"
+                                   Placement="Right"
+                                   IsOpen="{Binding Path=IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}"
+                                   Focusable="False"
+                                   PopupAnimation="{DynamicResource {x:Static SystemParameters.MenuPopupAnimationKey}}">
+                                <Border Background="#FFF5F5F5" BorderThickness="0">
+                                    <ItemsPresenter Margin="2"
+                                                    KeyboardNavigation.TabNavigation="Cycle"
+                                                    KeyboardNavigation.DirectionalNavigation="Cycle"
+                                                    Grid.IsSharedSizeScope="True" />
+                                </Border>
+                            </Popup>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background"
+                                        Value="#D6D6D6" />
+                            </Trigger>
+                            <Trigger Property="IsSubmenuOpen" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background"
+                                        Value="#D6D6D6" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Foreground" Value="#777777" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="DocumentTabItemStyle" TargetType="{x:Type TabItem}">
+            <Setter Property="Background" Value="#1B222B" />
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+            <Setter Property="Padding" Value="14,8" />
+            <Setter Property="Margin" Value="0,0,5,0" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type TabItem}">
+                        <Grid>
+                            <Border x:Name="TabSurface"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="#35404B" BorderThickness="1"
+                                    CornerRadius="7,7,0,0"
+                                    Padding="{TemplateBinding Padding}">
+                                <ContentPresenter ContentSource="Header"
+                                                  RecognizesAccessKey="True"
+                                                  VerticalAlignment="Center" />
+                            </Border>
+                            <Border x:Name="SelectedAccent" Height="2"
+                                    Background="{StaticResource AccentBrush}"
+                                    CornerRadius="7,7,0,0"
+                                    VerticalAlignment="Top" Visibility="Collapsed" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="TabSurface" Property="Background" Value="#252E38" />
+                                <Setter Property="Foreground" Value="#E9EEF4" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="TabSurface" Property="Background"
+                                        Value="{StaticResource PanelBrush}" />
+                                <Setter TargetName="TabSurface" Property="BorderThickness"
+                                        Value="1,1,1,0" />
+                                <Setter Property="Foreground" Value="#E9EEF4" />
+                                <Setter Property="Panel.ZIndex" Value="1" />
+                                <Setter TargetName="SelectedAccent" Property="Visibility"
+                                        Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="DocumentTabsStyle" TargetType="{x:Type TabControl}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type TabControl}">
+                        <Grid KeyboardNavigation.TabNavigation="Local">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <TabPanel Grid.Row="0" IsItemsHost="True"
+                                      Margin="12,6,12,0"
+                                      KeyboardNavigation.TabIndex="1" />
+                            <Border Grid.Row="1" Background="{StaticResource PanelBrush}"
+                                    BorderBrush="#35404B" BorderThickness="1"
+                                    CornerRadius="8" Padding="8">
+                                <ContentPresenter x:Name="PART_SelectedContentHost"
+                                                  ContentSource="SelectedContent"
+                                                  KeyboardNavigation.TabIndex="2" />
+                            </Border>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="#E5E5E5" BorderBrush="#C7C7C7"
+                BorderThickness="0,0,0,1" Padding="12,0">
+        <Menu x:Name="MainMenu" Background="Transparent" Foreground="#202020">
+            <MenuItem Header="_File">
+                <MenuItem Header="_Open..." Click="Open_Click" Style="{StaticResource SubmenuItemStyle}" />
+                <MenuItem x:Name="OpenRecentMenuItem" Header="Open recent"
+                          Style="{StaticResource NestedSubmenuHeaderStyle}" />
+                <MenuItem x:Name="CloseMenuItem" Header="_Close" Click="CloseFile_Click"
+                          IsEnabled="False" Style="{StaticResource SubmenuItemStyle}" />
+                <MenuItem Header="_Save" Click="Save_Click" x:Name="SaveMenuItem"
+                          IsEnabled="False" Style="{StaticResource SubmenuItemStyle}" />
+                <MenuItem Header="Save _As..." Click="SaveAs_Click" x:Name="SaveAsMenuItem"
+                          IsEnabled="False" Style="{StaticResource SubmenuItemStyle}" />
+                <MenuItem Header="E_xit" Click="Exit_Click" Style="{StaticResource SubmenuItemStyle}" />
+            </MenuItem>
+            <MenuItem Header="_Edit">
+                <MenuItem x:Name="UndoMenuItem" Header="_Undo" InputGestureText="Ctrl+Z"
+                          Click="Undo_Click" IsEnabled="False"
+                          Style="{StaticResource SubmenuItemStyle}" />
+                <MenuItem x:Name="RedoMenuItem" Header="_Redo" InputGestureText="Ctrl+Y"
+                          Click="Redo_Click" IsEnabled="False"
+                          Style="{StaticResource SubmenuItemStyle}" />
+                <Separator />
+                <MenuItem x:Name="CutMenuItem" Header="Cu_t" InputGestureText="Ctrl+X" Click="Cut_Click"
+                          IsEnabled="False" Style="{StaticResource SubmenuItemStyle}" />
+                <MenuItem x:Name="DeleteMenuItem" Header="_Delete" InputGestureText="Ctrl+K" Click="Delete_Click"
+                          IsEnabled="False" Style="{StaticResource SubmenuItemStyle}" />
+                <MenuItem x:Name="CopyMenuItem" Header="_Copy" InputGestureText="Ctrl+C" Click="Copy_Click"
+                          IsEnabled="False" Style="{StaticResource SubmenuItemStyle}" />
+                <MenuItem x:Name="PasteMenuItem" Header="_Paste" InputGestureText="Ctrl+V" Click="Paste_Click"
+                          IsEnabled="False" Style="{StaticResource SubmenuItemStyle}" />
+            </MenuItem>
+            <MenuItem Header="_Effect">
+                <MenuItem x:Name="NormalizeMenuItem" Header="_Normalize" Click="Normalize_Click"
+                          IsEnabled="False" Style="{StaticResource SubmenuItemStyle}" />
+            </MenuItem>
+            <MenuItem Header="_Help">
+                <MenuItem Header="_About" Click="About_Click" Style="{StaticResource SubmenuItemStyle}" />
+            </MenuItem>
+        </Menu>
+        </Border>
+
+        <DockPanel Grid.Row="1" Margin="12,10,12,10">
+            <TextBlock x:Name="FileNameText" Text="Ingen fil åbnet"
+                       Foreground="{StaticResource MutedBrush}"
+                       VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="FormatText" DockPanel.Dock="Right"
+                       Foreground="{StaticResource MutedBrush}" FontSize="12"
+                       VerticalAlignment="Center" />
+        </DockPanel>
+
+        <TabControl x:Name="DocumentsTabs" Grid.Row="2"
+                    SelectionChanged="DocumentsTabs_SelectionChanged"
+                    Style="{StaticResource DocumentTabsStyle}"
+                    ItemContainerStyle="{StaticResource DocumentTabItemStyle}" />
+
+        <Grid Grid.Row="3" Margin="26,14,24,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="190" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="StatusText" Grid.Column="0"
+                       Text="Vælg File > Open for at åbne en MP3-, FLAC- eller WAV-fil."
+                       Foreground="{StaticResource MutedBrush}" FontSize="12"
+                       VerticalAlignment="Center" />
+            <ProgressBar x:Name="OperationProgress" Grid.Column="1"
+                         Width="170" Height="8" HorizontalAlignment="Right"
+                         VerticalAlignment="Center" IsIndeterminate="True"
+                         Foreground="{StaticResource AccentBrush}"
+                         Visibility="Collapsed" />
+        </Grid>
+
+        <Border Grid.Row="4" Background="{StaticResource PanelBrush}"
+                BorderBrush="#35404B" BorderThickness="0,1,0,0" Padding="24,8">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal"
+                            VerticalAlignment="Center">
+                    <Button x:Name="PlayButton" Content="▶ Play" Click="Play_Click"
+                            IsEnabled="False" />
+                    <Button x:Name="PauseButton" Content="Ⅱ Pause" Click="Pause_Click"
+                            IsEnabled="False" />
+                    <Button x:Name="StopButton" Content="■ Stop" Click="Stop_Click"
+                            IsEnabled="False" />
+                </StackPanel>
+                <TextBlock x:Name="PositionText" DockPanel.Dock="Right" Text="00:00.000"
+                           FontFamily="Consolas" FontSize="14"
+                           Foreground="{StaticResource AccentBrush}"
+                           Margin="16,0,0,0" VerticalAlignment="Center" />
+                <TextBlock x:Name="SelectionInfoText" DockPanel.Dock="Right"
+                           FontFamily="Consolas" FontSize="12"
+                           Foreground="{StaticResource MutedBrush}"
+                           Margin="16,0,0,0" VerticalAlignment="Center"
+                           Visibility="Collapsed" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>
