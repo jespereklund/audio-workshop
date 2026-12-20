@@ -285,7 +285,7 @@
                           IsEnabled="False" Style="{StaticResource SubmenuItemStyle}" />
             </MenuItem>
             <MenuItem Header="_Effect">
-                <MenuItem x:Name="NormalizeMenuItem" Header="_Normalize" Click="Normalize_Click"
+                <MenuItem x:Name="NormalizeMenuItem" Header="_Normalize..." Click="Normalize_Click"
                           IsEnabled="False" Style="{StaticResource SubmenuItemStyle}" />
             </MenuItem>
             <MenuItem Header="_Help">
