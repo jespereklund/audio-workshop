@@ -11,7 +11,11 @@ public sealed class WaveformView : FrameworkElement
     private const int BasePeakFrames = 16;
     private const double SampleDetailFramesPerPixel = 2;
     private const int MaxPeaksPerPixel = 4;
+    private const int WaveformTileWidth = 256;
+    private const int ZoomLevelsPerOctave = 96;
+    private const int MaxCachedWaveformTiles = 256;
     private WaveformPeakLevel[] _peakLevels = [];
+    private readonly Dictionary<WaveformTileKey, CachedWaveformTile> _waveformTiles = [];
     private float[] _samples = [];
     private int _channels;
     private double _duration;
@@ -27,7 +31,8 @@ public sealed class WaveformView : FrameworkElement
     private bool _selectionDragMoved;
     private bool _panning;
     private Point _lastMousePosition;
-    private DrawingGroup? _waveformCache;
+    private DrawingGroup? _viewBackgroundCache;
+    private long _tileCacheAccess;
 
     public event Action<double>? PlayheadMoved;
     public event Action? SelectionChanged;
@@ -52,7 +57,7 @@ public sealed class WaveformView : FrameworkElement
         MouseWheel += HandleMouseWheel;
         SizeChanged += (_, _) =>
         {
-            _waveformCache = null;
+            _viewBackgroundCache = null;
             InvalidateVisual();
         };
     }
@@ -63,6 +68,10 @@ public sealed class WaveformView : FrameworkElement
         float[][] Maximum,
         int[][] MinimumFrame,
         int[][] MaximumFrame);
+
+    private readonly record struct WaveformTileKey(long ZoomLevel, long TileIndex, double Height);
+    private readonly record struct CachedWaveformTile(DrawingGroup Drawing, long LastAccess);
+
     public void SetAudio(float[] samples, int sampleRate, int channels)
     {
         SetAudio(samples, sampleRate, channels, CreatePeaks(samples, channels));
@@ -88,7 +97,8 @@ public sealed class WaveformView : FrameworkElement
         _sampleRate = sampleRate;
         _duration = (double)samples.Length / channels / sampleRate;
         _peakLevels = peaks;
-        _waveformCache = null;
+        _waveformTiles.Clear();
+        _viewBackgroundCache = null;
         _playhead = 0;
         _hasSelection = false;
         if (hadSelection)
@@ -231,7 +241,7 @@ public sealed class WaveformView : FrameworkElement
     {
         _viewStart = 0;
         _viewDuration = Math.Max(_duration, 0.02);
-        _waveformCache = null;
+        _viewBackgroundCache = null;
         InvalidateVisual();
         ViewChanged?.Invoke();
     }
@@ -252,7 +262,7 @@ public sealed class WaveformView : FrameworkElement
     {
         _viewDuration = Math.Clamp(duration, Math.Min(0.02, _duration), Math.Max(_duration, 0.02));
         _viewStart = Math.Clamp(start, 0, Math.Max(0, _duration - _viewDuration));
-        _waveformCache = null;
+        _viewBackgroundCache = null;
         InvalidateVisual();
         ViewChanged?.Invoke();
     }
@@ -271,47 +281,65 @@ public sealed class WaveformView : FrameworkElement
             return;
         }
 
-        if (_waveformCache is null)
+        if (_viewBackgroundCache is null)
         {
-            var cache = new DrawingGroup();
-            using (var cacheContext = cache.Open())
+            var background = new DrawingGroup();
+            using (var backgroundContext = background.Open())
             {
-                cacheContext.DrawRectangle(new SolidColorBrush(Color.FromRgb(12, 16, 20)), null,
+                backgroundContext.DrawRectangle(new SolidColorBrush(Color.FromRgb(12, 16, 20)), null,
                     new Rect(0, 0, width, height));
 
                 var gridPen = new Pen(new SolidColorBrush(Color.FromRgb(34, 43, 51)), 1);
                 for (var i = 0; i <= 10; i++)
                 {
                     var x = width * i / 10;
-                    cacheContext.DrawLine(gridPen, new Point(x, 0), new Point(x, height));
+                    backgroundContext.DrawLine(gridPen, new Point(x, 0), new Point(x, height));
                     var time = _viewStart + _viewDuration * i / 10;
-                    DrawText(cacheContext, FormatTime(time), new Point(x + 3, 5),
+                    DrawText(backgroundContext, FormatTime(time), new Point(x + 3, 5),
                         Color.FromRgb(135, 147, 163), 10);
                 }
 
-                var pixelCount = Math.Max(1, (int)Math.Ceiling(width));
-                var frames = _samples.Length / _channels;
-                var framesPerPixel = _viewDuration * _sampleRate / width;
                 var laneHeight = height / (double)_channels;
                 var lanePen = new Pen(new SolidColorBrush(Color.FromRgb(54, 68, 78)), 1);
                 for (var channel = 0; channel < _channels; channel++)
                 {
                     var laneTop = laneHeight * channel;
                     var center = laneTop + laneHeight / 2;
-                    cacheContext.DrawLine(lanePen, new Point(0, center), new Point(width, center));
+                    backgroundContext.DrawLine(lanePen,
+                        new Point(0, center), new Point(width, center));
                     if (channel > 0)
-                        cacheContext.DrawLine(lanePen, new Point(0, laneTop), new Point(width, laneTop));
-
-                    DrawChannelWaveform(cacheContext, channel, center, laneHeight / 2,
-                        width, frames, pixelCount, framesPerPixel);
+                        backgroundContext.DrawLine(lanePen,
+                            new Point(0, laneTop), new Point(width, laneTop));
                 }
             }
 
-            cache.Freeze();
-            _waveformCache = cache;
+            background.Freeze();
+            _viewBackgroundCache = background;
         }
 
-        drawingContext.DrawDrawing(_waveformCache);
+        drawingContext.DrawDrawing(_viewBackgroundCache);
+
+        var frames = _samples.Length / _channels;
+        var pixelsPerSecond = width / _viewDuration;
+        var zoomLevel = (long)Math.Round(Math.Log2(pixelsPerSecond) * ZoomLevelsPerOctave);
+        var tilePixelsPerSecond = Math.Pow(2, zoomLevel / (double)ZoomLevelsPerOctave);
+        var tileDuration = WaveformTileWidth / tilePixelsPerSecond;
+        var firstTile = (long)Math.Floor(_viewStart / tileDuration);
+        var lastTile = Math.Max(firstTile,
+            (long)Math.Ceiling((_viewStart + _viewDuration) / tileDuration) - 1);
+
+        for (var tileIndex = firstTile; tileIndex <= lastTile; tileIndex++)
+        {
+            var tileStart = tileIndex * tileDuration;
+            var tile = GetOrCreateWaveformTile(
+                zoomLevel, tileIndex, tilePixelsPerSecond, tileStart, tileDuration, height, frames);
+            var scale = pixelsPerSecond / tilePixelsPerSecond;
+            var offsetX = (tileStart - _viewStart) * pixelsPerSecond;
+            var transform = new MatrixTransform(new Matrix(scale, 0, 0, 1, offsetX, 0));
+            drawingContext.PushTransform(transform);
+            drawingContext.DrawDrawing(tile.Drawing);
+            drawingContext.Pop();
+        }
 
         if (_hasSelection)
         {
@@ -333,6 +361,67 @@ public sealed class WaveformView : FrameworkElement
             new Point(TimeToX(_playhead), height));
     }
 
+    private CachedWaveformTile GetOrCreateWaveformTile(
+        long zoomLevel,
+        long tileIndex,
+        double pixelsPerSecond,
+        double tileStart,
+        double tileDuration,
+        double height,
+        int frames)
+    {
+        var key = new WaveformTileKey(zoomLevel, tileIndex, height);
+        if (_waveformTiles.TryGetValue(key, out var cachedTile))
+        {
+            cachedTile = cachedTile with { LastAccess = ++_tileCacheAccess };
+            _waveformTiles[key] = cachedTile;
+            return cachedTile;
+        }
+
+        var drawing = new DrawingGroup
+        {
+            ClipGeometry = new RectangleGeometry(
+                new Rect(0, 0, WaveformTileWidth, height))
+        };
+        using (var tileContext = drawing.Open())
+        {
+            var framesPerPixel = _sampleRate / pixelsPerSecond;
+            var laneHeight = height / (double)_channels;
+            for (var channel = 0; channel < _channels; channel++)
+            {
+                var center = laneHeight * channel + laneHeight / 2;
+                DrawChannelWaveform(tileContext, channel, center, laneHeight / 2,
+                    WaveformTileWidth, frames, WaveformTileWidth, framesPerPixel,
+                    tileStart, tileDuration);
+            }
+        }
+
+        drawing.Freeze();
+        TrimWaveformTileCache();
+        cachedTile = new CachedWaveformTile(drawing, ++_tileCacheAccess);
+        _waveformTiles.Add(key, cachedTile);
+        return cachedTile;
+    }
+
+    private void TrimWaveformTileCache()
+    {
+        if (_waveformTiles.Count < MaxCachedWaveformTiles)
+            return;
+
+        var oldestKey = default(WaveformTileKey);
+        var oldestAccess = long.MaxValue;
+        foreach (var entry in _waveformTiles)
+        {
+            if (entry.Value.LastAccess < oldestAccess)
+            {
+                oldestKey = entry.Key;
+                oldestAccess = entry.Value.LastAccess;
+            }
+        }
+
+        _waveformTiles.Remove(oldestKey);
+    }
+
     private void DrawChannelWaveform(
         DrawingContext drawingContext,
         int channel,
@@ -341,11 +430,14 @@ public sealed class WaveformView : FrameworkElement
         double width,
         int frames,
         int pixelCount,
-        double framesPerPixel)
+        double framesPerPixel,
+        double viewStart,
+        double viewDuration)
     {
         if (framesPerPixel <= SampleDetailFramesPerPixel)
         {
-            DrawSampleCurve(drawingContext, channel, center, amplitude, width, frames);
+            DrawSampleCurve(drawingContext, channel, center, amplitude,
+                width, frames, viewStart, viewDuration);
             return;
         }
 
@@ -353,9 +445,9 @@ public sealed class WaveformView : FrameworkElement
         var peakLevel = GetPeakLevel(framesPerPixel);
         if (peakLevel is not null)
         {
-            var firstFrame = Math.Clamp((int)Math.Floor(_viewStart * _sampleRate), 0, frames - 1);
+            var firstFrame = Math.Clamp((int)Math.Floor(viewStart * _sampleRate), 0, frames - 1);
             var lastFrame = Math.Clamp(
-                (int)Math.Ceiling((_viewStart + _viewDuration) * _sampleRate), firstFrame, frames - 1);
+                (int)Math.Ceiling((viewStart + viewDuration) * _sampleRate), firstFrame, frames - 1);
             var firstPeak = firstFrame / peakLevel.FramesPerPeak;
             var lastPeak = lastFrame / peakLevel.FramesPerPeak;
             var peakCount = lastPeak - firstPeak + 1;
@@ -367,15 +459,15 @@ public sealed class WaveformView : FrameworkElement
                 AppendExtrema(points, peakLevel.MinimumFrame[channel][peak],
                     peakLevel.Minimum[channel][peak],
                     peakLevel.MaximumFrame[channel][peak], peakLevel.Maximum[channel][peak],
-                    center, amplitude, width);
+                    center, amplitude, width, viewStart, viewDuration);
             }
         }
         else
         {
             for (var pixel = 0; pixel < pixelCount; pixel++)
             {
-                var startFrame = (_viewStart + pixel / (double)pixelCount * _viewDuration) * _sampleRate;
-                var endFrame = (_viewStart + (pixel + 1d) / pixelCount * _viewDuration) * _sampleRate;
+                var startFrame = (viewStart + pixel / (double)pixelCount * viewDuration) * _sampleRate;
+                var endFrame = (viewStart + (pixel + 1d) / pixelCount * viewDuration) * _sampleRate;
                 var firstFrame = Math.Clamp((int)Math.Ceiling(startFrame), 0, frames - 1);
                 var endFrameExclusive = Math.Clamp((int)Math.Ceiling(endFrame), firstFrame + 1, frames);
                 var min = float.PositiveInfinity;
@@ -398,7 +490,7 @@ public sealed class WaveformView : FrameworkElement
                 }
 
                 AppendExtrema(points, minFrame, min, maxFrame, max,
-                    center, amplitude, width);
+                    center, amplitude, width, viewStart, viewDuration);
             }
         }
 
@@ -432,11 +524,13 @@ public sealed class WaveformView : FrameworkElement
         double center,
         double amplitude,
         double width,
-        int frames)
+        int frames,
+        double viewStart,
+        double viewDuration)
     {
-        var firstVisibleFrame = Math.Clamp((int)Math.Floor(_viewStart * _sampleRate), 0, frames - 1);
+        var firstVisibleFrame = Math.Clamp((int)Math.Floor(viewStart * _sampleRate), 0, frames - 1);
         var lastVisibleFrame = Math.Clamp(
-            (int)Math.Ceiling((_viewStart + _viewDuration) * _sampleRate), firstVisibleFrame, frames - 1);
+            (int)Math.Ceiling((viewStart + viewDuration) * _sampleRate), firstVisibleFrame, frames - 1);
         var firstFrame = Math.Max(0, firstVisibleFrame - 1);
         var lastFrame = Math.Min(frames - 1, lastVisibleFrame + 1);
         var points = new Point[lastFrame - firstFrame + 1];
@@ -446,7 +540,7 @@ public sealed class WaveformView : FrameworkElement
             var frame = firstFrame + index;
             var sample = _samples[frame * _channels + channel];
             var time = frame / (double)_sampleRate;
-            points[index] = new Point((time - _viewStart) / _viewDuration * width,
+            points[index] = new Point((time - viewStart) / viewDuration * width,
                 center - sample * amplitude);
         }
 
@@ -497,7 +591,9 @@ public sealed class WaveformView : FrameworkElement
         float max,
         double center,
         double amplitude,
-        double width)
+        double width,
+        double viewStart,
+        double viewDuration)
     {
         if (minFrame <= maxFrame)
         {
@@ -514,7 +610,7 @@ public sealed class WaveformView : FrameworkElement
         void AddPoint(int frame, float value)
         {
             var time = frame / (double)_sampleRate;
-            points.Add(new Point((time - _viewStart) / _viewDuration * width,
+            points.Add(new Point((time - viewStart) / viewDuration * width,
                 center - value * amplitude));
         }
     }
@@ -644,7 +740,7 @@ public sealed class WaveformView : FrameworkElement
 
         var position = e.GetPosition(this);
         var anchor = XToTime(position.X);
-        var factor = e.Delta > 0 ? 0.75 : 1.33;
+        var factor = e.Delta > 0 ? 0.75 : 4d / 3d;
         var newDuration = Math.Clamp(_viewDuration * factor, Math.Min(0.02, _duration), _duration);
         var anchorRatio = position.X / Math.Max(ActualWidth, 1);
         SetView(anchor - anchorRatio * newDuration, newDuration);
