@@ -999,7 +999,6 @@ public partial class MainWindow : Window
             if (ReferenceEquals(_activeDocument, document))
             {
                 _filePath = path;
-                FileNameText.Text = path;
                 SaveMenuItem.IsEnabled = false;
             }
             StatusText.Text = $"Gemt: {Path.GetFileName(path)}";
@@ -1097,7 +1096,6 @@ public partial class MainWindow : Window
     private void UpdateInterface()
     {
         var hasAudio = _samples is { Length: > 0 };
-        FileNameText.Text = _activeDocument?.FilePath ?? "Ingen fil åbnet";
         FormatText.Text = hasAudio ? $"{_sampleRate:N0} Hz  ·  {_channels} kanal(er)" : "";
         PlayButton.IsEnabled = hasAudio;
         PauseButton.IsEnabled = false;

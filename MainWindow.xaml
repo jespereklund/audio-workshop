@@ -295,10 +295,6 @@
         </Border>
 
         <DockPanel Grid.Row="1" Margin="12,10,12,10">
-            <TextBlock x:Name="FileNameText" Text="Ingen fil åbnet"
-                       Foreground="{StaticResource MutedBrush}"
-                       VerticalAlignment="Center"
-                       TextTrimming="CharacterEllipsis" />
             <TextBlock x:Name="FormatText" DockPanel.Dock="Right"
                        Foreground="{StaticResource MutedBrush}" FontSize="12"
                        VerticalAlignment="Center" />
@@ -317,7 +313,7 @@
             <TextBlock x:Name="StatusText" Grid.Column="0"
                        Text="Vælg File > Open for at åbne en MP3-, FLAC- eller WAV-fil."
                        Foreground="{StaticResource MutedBrush}" FontSize="12"
-                       VerticalAlignment="Center" />
+                       VerticalAlignment="Center" Visibility="Collapsed" />
             <ProgressBar x:Name="OperationProgress" Grid.Column="1"
                          Width="170" Height="8" HorizontalAlignment="Right"
                          VerticalAlignment="Center" IsIndeterminate="True"
