@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Windows;
 
 namespace AudioEditor;
@@ -13,19 +12,9 @@ public partial class NormalizeDialog : Window
         InitializeComponent();
     }
 
-    private void Apply_Click(object sender, RoutedEventArgs e)
+    private void Process_Click(object sender, RoutedEventArgs e)
     {
-        if (!double.TryParse(VolumeTextBox.Text, NumberStyles.Float,
-                CultureInfo.CurrentCulture, out var volumePercent) ||
-            !double.IsFinite(volumePercent) || volumePercent < 0 || volumePercent > 100)
-        {
-            ValidationMessage.Visibility = Visibility.Visible;
-            VolumeTextBox.Focus();
-            VolumeTextBox.SelectAll();
-            return;
-        }
-
-        VolumePercent = volumePercent;
+        VolumePercent = VolumeSlider.Value;
         NormalizeChannelsTogether = NormalizeChannelsTogetherCheckBox.IsChecked == true;
         DialogResult = true;
     }

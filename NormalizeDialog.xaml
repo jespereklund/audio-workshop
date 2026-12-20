@@ -3,18 +3,11 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Normalize" Width="360" SizeToContent="Height"
         ResizeMode="NoResize" WindowStartupLocation="CenterOwner"
-        ShowInTaskbar="False" Background="#101419" Foreground="#E9EEF4">
+        ShowInTaskbar="False" Background="#101419" Foreground="White">
     <Window.Resources>
-        <Style TargetType="{x:Type TextBox}">
-            <Setter Property="Background" Value="#1B222B" />
-            <Setter Property="Foreground" Value="#E9EEF4" />
-            <Setter Property="BorderBrush" Value="#35404B" />
-            <Setter Property="Padding" Value="8,5" />
-            <Setter Property="FontSize" Value="14" />
-        </Style>
         <Style TargetType="{x:Type Button}">
             <Setter Property="Background" Value="#252E38" />
-            <Setter Property="Foreground" Value="#E9EEF4" />
+            <Setter Property="Foreground" Value="White" />
             <Setter Property="BorderBrush" Value="#35404B" />
             <Setter Property="Padding" Value="14,6" />
             <Setter Property="MinWidth" Value="82" />
@@ -27,22 +20,23 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock Text="Volume (%)" FontSize="13" Margin="0,0,0,6" />
-        <TextBox x:Name="VolumeTextBox" Grid.Row="1" Text="100"
-                 VerticalContentAlignment="Center" />
+        <DockPanel Grid.Row="0" Margin="0,0,0,8">
+            <TextBlock Text="Volume (%)" FontSize="13" Foreground="White" />
+            <TextBlock DockPanel.Dock="Right" Foreground="White" FontWeight="SemiBold"
+                       Text="{Binding ElementName=VolumeSlider, Path=Value, StringFormat={}{0:0}%}" />
+        </DockPanel>
+        <Slider x:Name="VolumeSlider" Grid.Row="1" Minimum="0" Maximum="100"
+                Value="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                Foreground="#41C79D" />
         <CheckBox x:Name="NormalizeChannelsTogetherCheckBox" Grid.Row="2"
-                  Content="Normalize channels together" Margin="0,16,0,0" />
-        <TextBlock x:Name="ValidationMessage" Grid.Row="3"
-                   Text="Enter a value between 0 and 100."
-                   Foreground="#FF8A80" FontSize="12" Margin="0,10,0,0"
-                   Visibility="Collapsed" />
-        <StackPanel Grid.Row="4" Orientation="Horizontal"
+                  Content="Normalize channels together" Foreground="White"
+                  Margin="0,16,0,0" />
+        <StackPanel Grid.Row="3" Orientation="Horizontal"
                     HorizontalAlignment="Right" Margin="0,22,0,0">
             <Button Content="Cancel" IsCancel="True" />
-            <Button Content="Process" IsDefault="True" Click="Apply_Click" />
+            <Button Content="Process" IsDefault="True" Click="Process_Click" />
         </StackPanel>
     </Grid>
 </Window>
