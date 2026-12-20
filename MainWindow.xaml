@@ -181,6 +181,40 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="TabCloseButtonStyle" TargetType="{x:Type Button}">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="8,0,0,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="IsTabStop" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="CloseSurface" Background="{TemplateBinding Background}"
+                                CornerRadius="9">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="CloseSurface" Property="Background"
+                                        Value="#35404B" />
+                                <Setter Property="Foreground" Value="#E9EEF4" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="CloseSurface" Property="Background"
+                                        Value="{StaticResource AccentBrush}" />
+                                <Setter Property="Foreground" Value="#101419" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="DocumentTabsStyle" TargetType="{x:Type TabControl}">
             <Setter Property="Template">
                 <Setter.Value>
@@ -228,6 +262,9 @@
                           IsEnabled="False" Style="{StaticResource SubmenuItemStyle}" />
                 <MenuItem Header="Save _As..." Click="SaveAs_Click" x:Name="SaveAsMenuItem"
                           IsEnabled="False" Style="{StaticResource SubmenuItemStyle}" />
+                <MenuItem Header="Save selection as..." Click="SaveSelectionAs_Click"
+                          x:Name="SaveSelectionAsMenuItem" IsEnabled="False"
+                          Style="{StaticResource SubmenuItemStyle}" />
                 <MenuItem Header="E_xit" Click="Exit_Click" Style="{StaticResource SubmenuItemStyle}" />
             </MenuItem>
             <MenuItem Header="_Edit">

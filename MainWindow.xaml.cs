@@ -99,10 +99,25 @@ public partial class MainWindow : Window
 
     private async void CloseFile_Click(object sender, RoutedEventArgs e)
     {
-        if (_fileOperationInProgress || _activeDocument is null)
+        if (_activeDocument is null)
             return;
 
-        var document = _activeDocument;
+        await CloseDocumentAsync(_activeDocument);
+    }
+
+    private async void CloseTab_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is Button { Tag: AudioDocument document })
+            await CloseDocumentAsync(document);
+    }
+
+    private async Task CloseDocumentAsync(AudioDocument document)
+    {
+        if (_fileOperationInProgress || document.Tab is null ||
+            !DocumentsTabs.Items.Contains(document.Tab))
+            return;
+
         if (document.IsDirty)
         {
             var result = MessageBox.Show(this,
@@ -115,7 +130,8 @@ public partial class MainWindow : Window
                 return;
         }
 
-        StopPlayback();
+        if (ReferenceEquals(_activeDocument, document))
+            StopPlayback();
         if (document.Tab is not null)
             DocumentsTabs.Items.Remove(document.Tab);
 
@@ -244,7 +260,7 @@ public partial class MainWindow : Window
                 loaded.Audio.SampleRate, loaded.Audio.Channels, waveform);
             var tab = new TabItem
             {
-                Header = Path.GetFileName(fullPath),
+                Header = CreateTabHeader(document),
                 Content = waveform,
                 Tag = document
             };
@@ -874,6 +890,53 @@ public partial class MainWindow : Window
             await SaveDocumentAsync(document, Path.GetFullPath(dialog.FileName));
     }
 
+    private async void SaveSelectionAs_Click(object sender, RoutedEventArgs e)
+    {
+        if (_fileOperationInProgress || _activeDocument is null ||
+            !TryGetSelectionFrames(out var startFrame, out var endFrame))
+            return;
+
+        var document = _activeDocument;
+        var sampleStart = startFrame * document.Channels;
+        var sampleEnd = endFrame * document.Channels;
+        var sourceExtension = Path.GetExtension(document.FilePath);
+        var filterIndex = sourceExtension.Equals(".mp3", StringComparison.OrdinalIgnoreCase) ? 2 :
+            sourceExtension.Equals(".flac", StringComparison.OrdinalIgnoreCase) ? 3 : 1;
+        var dialog = new SaveFileDialog
+        {
+            Title = "Gem markering som",
+            FileName = $"{Path.GetFileNameWithoutExtension(document.FilePath)}-selection",
+            Filter = "WAV (tabsfri)|*.wav|MP3|*.mp3|FLAC (tabsfri)|*.flac",
+            FilterIndex = filterIndex,
+            AddExtension = true,
+            OverwritePrompt = true
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        var path = Path.GetFullPath(dialog.FileName);
+        BeginFileOperation($"Gemmer markering: {Path.GetFileName(path)}");
+        try
+        {
+            var samples = document.Samples;
+            var sampleRate = document.SampleRate;
+            var channels = document.Channels;
+            await Task.Run(() => WriteAudioFile(path, samples, sampleRate, channels,
+                sampleStart, sampleEnd));
+            StatusText.Text = $"Gemt markering: {Path.GetFileName(path)}";
+        }
+        catch (Exception exception)
+        {
+            StatusText.Text = $"Kunne ikke gemme markering: {Path.GetFileName(path)}";
+            MessageBox.Show(this, $"Markeringen kunne ikke gemmes.\n\n{exception.Message}",
+                "Gem-fejl", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            EndFileOperation();
+        }
+    }
+
     private async Task<bool> SaveDocumentAsync(AudioDocument document, string path)
     {
         if (_fileOperationInProgress)
@@ -999,6 +1062,7 @@ public partial class MainWindow : Window
         StopButton.IsEnabled = false;
         SaveMenuItem.IsEnabled = _activeDocument?.IsDirty == true;
         SaveAsMenuItem.IsEnabled = _activeDocument is not null;
+        SaveSelectionAsMenuItem.IsEnabled = false;
         CloseMenuItem.IsEnabled = _activeDocument is not null;
         PositionText.Text = FormatTime(_playhead);
         UpdateEditCommandAvailability();
@@ -1014,6 +1078,7 @@ public partial class MainWindow : Window
         CutMenuItem.IsEnabled = hasSelection;
         DeleteMenuItem.IsEnabled = hasSelection;
         CopyMenuItem.IsEnabled = hasSelection;
+        SaveSelectionAsMenuItem.IsEnabled = hasSelection;
         PasteMenuItem.IsEnabled = _activeDocument is not null &&
             _clipboardSamples is { Length: > 0 };
         NormalizeMenuItem.IsEnabled = _samples is { Length: > 0 };
@@ -1034,7 +1099,30 @@ public partial class MainWindow : Window
     private static void UpdateTabHeader(AudioDocument document)
     {
         if (document.Tab is not null)
-            document.Tab.Header = Path.GetFileName(document.FilePath) + (document.IsDirty ? " *" : "");
+            document.TabTitle.Text =
+                Path.GetFileName(document.FilePath) + (document.IsDirty ? " *" : "");
+    }
+
+    private UIElement CreateTabHeader(AudioDocument document)
+    {
+        var header = new StackPanel { Orientation = Orientation.Horizontal };
+        document.TabTitle = new TextBlock
+        {
+            Text = Path.GetFileName(document.FilePath),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        header.Children.Add(document.TabTitle);
+
+        var closeButton = new Button
+        {
+            Content = "×",
+            Tag = document,
+            ToolTip = "Luk fane",
+            Style = (Style)FindResource("TabCloseButtonStyle")
+        };
+        closeButton.Click += CloseTab_Click;
+        header.Children.Add(closeButton);
+        return header;
     }
 
     private static string FormatTime(double seconds)
@@ -1066,6 +1154,7 @@ public partial class MainWindow : Window
         public Stack<AudioEditState> RedoHistory { get; } = new();
         public bool IsDirty { get; set; }
         public TabItem? Tab { get; set; }
+        public TextBlock TabTitle { get; set; } = new();
     }
 
     private sealed record AudioEditState(
