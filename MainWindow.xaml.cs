@@ -7,6 +7,7 @@ using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
 using PlaybackState = NAudio.Wave.PlaybackState;
@@ -270,15 +271,35 @@ public partial class MainWindow : Window
             var waveform = new WaveformView();
             waveform.SetAudio(loaded.Audio.Samples, loaded.Audio.SampleRate,
                 loaded.Audio.Channels, loaded.Peaks);
+            var scrollBar = new ScrollBar
+            {
+                Orientation = Orientation.Horizontal,
+                Style = (Style)FindResource("WaveformScrollBarStyle")
+            };
+            var waveformContent = new Grid();
+            waveformContent.RowDefinitions.Add(
+                new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            waveformContent.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Grid.SetRow(waveform, 0);
+            Grid.SetRow(scrollBar, 1);
+            waveformContent.Children.Add(waveform);
+            waveformContent.Children.Add(scrollBar);
             var document = new AudioDocument(fullPath, loaded.Audio.Samples,
-                loaded.Audio.SampleRate, loaded.Audio.Channels, waveform);
+                loaded.Audio.SampleRate, loaded.Audio.Channels, waveform, scrollBar);
             var tab = new TabItem
             {
                 Header = CreateTabHeader(document),
-                Content = waveform,
+                Content = waveformContent,
                 Tag = document
             };
             document.Tab = tab;
+            scrollBar.ValueChanged += (_, _) =>
+            {
+                if (!document.IsUpdatingScrollBar)
+                    waveform.SetViewStart(scrollBar.Value);
+            };
+            waveform.ViewChanged += () => UpdateWaveformScrollBar(document);
+            UpdateWaveformScrollBar(document);
             waveform.PlayheadMoved += time => HandlePlayheadMoved(document, time);
             waveform.SelectionChanged += () =>
             {
@@ -1101,6 +1122,31 @@ public partial class MainWindow : Window
         _fileOperationInProgress = false;
     }
 
+    private static void UpdateWaveformScrollBar(AudioDocument document)
+    {
+        var waveform = document.Waveform;
+        var scrollBar = document.ScrollBar;
+        var extent = Math.Max(waveform.Duration, 0.02);
+        var viewport = Math.Clamp(waveform.ViewDuration, 0, extent);
+        var maximum = extent - viewport;
+
+        document.IsUpdatingScrollBar = true;
+        try
+        {
+            scrollBar.Minimum = 0;
+            scrollBar.Maximum = maximum;
+            scrollBar.ViewportSize = viewport;
+            scrollBar.SmallChange = Math.Max(viewport / 10, 0.001);
+            scrollBar.LargeChange = Math.Max(viewport * 0.9, 0.001);
+            scrollBar.Value = Math.Clamp(waveform.ViewStart, 0, maximum);
+            scrollBar.IsEnabled = waveform.HasAudio && waveform.Duration > waveform.ViewDuration;
+        }
+        finally
+        {
+            document.IsUpdatingScrollBar = false;
+        }
+    }
+
     private static void WriteAudioFile(
         string path, float[] samples, int sampleRate, int channels, int start, int end)
     {
@@ -1241,7 +1287,7 @@ public partial class MainWindow : Window
     private sealed class AudioDocument
     {
         public AudioDocument(string filePath, float[] samples, int sampleRate, int channels,
-            WaveformView waveform)
+            WaveformView waveform, ScrollBar scrollBar)
         {
             FilePath = filePath;
             Samples = samples;
@@ -1249,6 +1295,7 @@ public partial class MainWindow : Window
             SampleRate = sampleRate;
             Channels = channels;
             Waveform = waveform;
+            ScrollBar = scrollBar;
         }
 
         public string FilePath { get; set; }
@@ -1257,9 +1304,11 @@ public partial class MainWindow : Window
         public int SampleRate { get; }
         public int Channels { get; }
         public WaveformView Waveform { get; }
+        public ScrollBar ScrollBar { get; }
         public Stack<AudioEditState> UndoHistory { get; } = new();
         public Stack<AudioEditState> RedoHistory { get; } = new();
         public bool IsDirty { get; set; }
+        public bool IsUpdatingScrollBar { get; set; }
         public TabItem? Tab { get; set; }
         public TextBlock TabTitle { get; set; } = new();
     }

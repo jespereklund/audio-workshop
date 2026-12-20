@@ -31,9 +31,12 @@ public sealed class WaveformView : FrameworkElement
 
     public event Action<double>? PlayheadMoved;
     public event Action? SelectionChanged;
+    public event Action? ViewChanged;
 
     public bool HasAudio => _duration > 0;
     public double Duration => _duration;
+    public double ViewStart => _viewStart;
+    public double ViewDuration => _viewDuration;
     public double Playhead => _playhead;
     public bool HasSelection => _hasSelection && _selectionEnd > _selectionStart;
     public double SelectionStart => _selectionStart;
@@ -230,6 +233,7 @@ public sealed class WaveformView : FrameworkElement
         _viewDuration = Math.Max(_duration, 0.02);
         _waveformCache = null;
         InvalidateVisual();
+        ViewChanged?.Invoke();
     }
 
     public void ZoomToTime(double time, double seconds)
@@ -242,12 +246,15 @@ public sealed class WaveformView : FrameworkElement
         SetView(anchorTime - (anchorTime - _viewStart) * factor, _viewDuration * factor);
     }
 
+    public void SetViewStart(double start) => SetView(start, _viewDuration);
+
     private void SetView(double start, double duration)
     {
         _viewDuration = Math.Clamp(duration, Math.Min(0.02, _duration), Math.Max(_duration, 0.02));
         _viewStart = Math.Clamp(start, 0, Math.Max(0, _duration - _viewDuration));
         _waveformCache = null;
         InvalidateVisual();
+        ViewChanged?.Invoke();
     }
 
     protected override void OnRender(DrawingContext drawingContext)
