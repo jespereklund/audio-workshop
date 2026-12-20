@@ -648,20 +648,58 @@ public partial class MainWindow : Window
             endFrame = _samples.Length / _channels;
         }
 
+        var dialog = new NormalizeDialog { Owner = this };
+        if (dialog.ShowDialog() != true)
+            return;
+
         var startSample = startFrame * _channels;
         var endSample = endFrame * _channels;
-        var peak = 0d;
+        var channelPeaks = new double[_channels];
         for (var index = startSample; index < endSample; index++)
-            peak = Math.Max(peak, Math.Abs(_samples[index]));
+        {
+            var channel = index % _channels;
+            channelPeaks[channel] = Math.Max(channelPeaks[channel], Math.Abs(_samples[index]));
+        }
 
-        if (peak == 0)
+        var hasSignal = false;
+        var overallPeak = 0d;
+        for (var channel = 0; channel < _channels; channel++)
+        {
+            if (channelPeaks[channel] > 0)
+                hasSignal = true;
+            overallPeak = Math.Max(overallPeak, channelPeaks[channel]);
+        }
+
+        if (!hasSignal)
         {
             StatusText.Text = "Lyden er lydløs og kan ikke normaliseres.";
             return;
         }
 
-        var gain = 1d / peak;
-        if (gain == 1d)
+        var targetPeak = dialog.VolumePercent / 100d;
+        var gains = new double[_channels];
+        var needsNormalization = false;
+        if (dialog.NormalizeChannelsTogether)
+        {
+            var gain = targetPeak / overallPeak;
+            for (var channel = 0; channel < _channels; channel++)
+            {
+                gains[channel] = gain;
+            }
+            needsNormalization = gain != 1d;
+        }
+        else
+        {
+            for (var channel = 0; channel < _channels; channel++)
+            {
+                gains[channel] = channelPeaks[channel] == 0
+                    ? 1
+                    : targetPeak / channelPeaks[channel];
+                needsNormalization |= gains[channel] != 1d;
+            }
+        }
+
+        if (!needsNormalization)
         {
             StatusText.Text = "Lyden er allerede normaliseret.";
             return;
@@ -669,7 +707,11 @@ public partial class MainWindow : Window
 
         var normalizedSamples = (float[])_samples.Clone();
         for (var index = startSample; index < endSample; index++)
-            normalizedSamples[index] = (float)Math.Clamp(_samples[index] * gain, -1d, 1d);
+        {
+            var channel = index % _channels;
+            normalizedSamples[index] =
+                (float)Math.Clamp(_samples[index] * gains[channel], -1d, 1d);
+        }
 
         StopPlayback();
         var document = _activeDocument;

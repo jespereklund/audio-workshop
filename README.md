@@ -23,6 +23,6 @@ Stereo vises som to separate bølgeformer med venstre kanal øverst og højre ka
 
 Under **Edit** kan du fortryde og gentage lydændringer med **Undo**/**Redo** eller **Ctrl+Z**/**Ctrl+Y**. Historikken er separat for hvert åbent lydspor. Klip, slet, kopiér og indsæt med **Ctrl+X**, **Ctrl+K**, **Ctrl+C** og **Ctrl+V**. **Paste** erstatter markeringen; hvis intet er markeret, indsættes lyden ved playhead. Indsat lyd konverteres automatisk til målsporets sample rate og kanalantal.
 
-Under **Effect > Normalize** hæves lydens peak så tæt på 0 dBFS som muligt uden clipping. En aktiv markering begrænser effekten til det markerede udsnit; ellers normaliseres hele lydsporet. Zoom og visningsposition bevares ved effekter samt undo/redo.
+Under **Effect > Normalize** kan du vælge målvolumen i procent (100 % som standard). Som standard normaliseres hver kanal separat; vælg **Normalize channels together** for at bevare kanalernes indbyrdes niveau. Bekræft med **Process**, eller afbryd med **Cancel**. En aktiv markering begrænser effekten til det markerede udsnit; ellers normaliseres hele lydsporet. Zoom og visningsposition bevares ved effekter samt undo/redo.
 
 MP3-kodning bruger Windows Media Foundation; Windows N-udgaver kan kræve Media Feature Pack.
