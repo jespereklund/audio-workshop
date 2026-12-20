@@ -344,5 +344,31 @@
                            Visibility="Collapsed" />
             </DockPanel>
         </Border>
+
+        <Grid x:Name="LoadProgressPopup" Grid.RowSpan="5" Panel.ZIndex="10"
+              Background="#99000000" Visibility="Collapsed">
+            <Border Width="420" Padding="24" HorizontalAlignment="Center"
+                    VerticalAlignment="Center" Background="{StaticResource PanelBrush}"
+                    BorderBrush="#35404B" BorderThickness="1" CornerRadius="10">
+                <StackPanel>
+                    <TextBlock x:Name="LoadProgressText" Text="Indlæser lydfil..."
+                               Foreground="White" FontSize="14" FontWeight="SemiBold"
+                               Margin="0,0,0,16" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ProgressBar x:Name="LoadProgressBar" Minimum="0" Maximum="100"
+                                     Height="12" VerticalAlignment="Center"
+                                     Foreground="{StaticResource AccentBrush}" />
+                        <TextBlock x:Name="LoadProgressPercentText" Grid.Column="1"
+                                   Text="0%" Foreground="White" FontFamily="Consolas"
+                                   Width="52" TextAlignment="Right"
+                                   VerticalAlignment="Center" Margin="12,0,0,0" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Grid>
     </Grid>
 </Window>

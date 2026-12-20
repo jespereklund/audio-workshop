@@ -93,10 +93,26 @@ public sealed class WaveformView : FrameworkElement
         Fit();
     }
 
-    internal static WaveformPeakLevel[] CreatePeaks(float[] samples, int channels)
+    internal static WaveformPeakLevel[] CreatePeaks(
+        float[] samples, int channels, Action<double>? reportProgress = null)
     {
         var frames = samples.Length / channels;
         var levels = new WaveformPeakLevel[PeakLevelCount];
+        var totalWork = 0L;
+        if (reportProgress is not null)
+        {
+            totalWork = (long)frames * channels;
+            for (var levelIndex = 1; levelIndex < PeakLevelCount; levelIndex++)
+            {
+                var previousFramesPerPeak = BasePeakFrames << ((levelIndex - 1) * 2);
+                var previousPeakCount =
+                    (frames + previousFramesPerPeak - 1) / previousFramesPerPeak;
+                totalWork += (long)previousPeakCount * channels;
+            }
+        }
+
+        long completedWork = 0;
+        var lastReportedPercent = -1;
         for (var levelIndex = 0; levelIndex < levels.Length; levelIndex++)
         {
             var framesPerPeak = BasePeakFrames << (levelIndex * 2);
@@ -118,6 +134,7 @@ public sealed class WaveformView : FrameworkElement
                     var max = float.NegativeInfinity;
                     var minFrame = peak * framesPerPeak;
                     var maxFrame = minFrame;
+                    var peakWork = 0;
                     if (levelIndex == 0)
                     {
                         var endFrame = Math.Min(frames, (peak + 1) * framesPerPeak);
@@ -135,6 +152,7 @@ public sealed class WaveformView : FrameworkElement
                                 maxFrame = frame;
                             }
                         }
+                        peakWork = endFrame - peak * framesPerPeak;
                     }
                     else
                     {
@@ -154,12 +172,23 @@ public sealed class WaveformView : FrameworkElement
                                 maxFrame = previous.MaximumFrame[channel][child];
                             }
                         }
+                        peakWork = endChild - firstChild;
                     }
 
                     minimum[channel][peak] = min;
                     maximum[channel][peak] = max;
                     minimumFrame[channel][peak] = minFrame;
                     maximumFrame[channel][peak] = maxFrame;
+                    if (reportProgress is not null)
+                    {
+                        completedWork += peakWork;
+                        var percent = (int)(completedWork * 100d / totalWork);
+                        if (percent > lastReportedPercent)
+                        {
+                            lastReportedPercent = percent;
+                            reportProgress(percent / 100d);
+                        }
+                    }
                 }
             }
 

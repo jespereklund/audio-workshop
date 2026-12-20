@@ -15,7 +15,7 @@ Vibe coded med ChatGPT Codex.
 dotnet run --project AudioEditor.csproj
 ```
 
-Vælg **File > Open** for at åbne en WAV-, MP3- eller FLAC-fil i sin egen fane. Luk en fane med krydset på fanen; ikke-gemte ændringer bliver du spurgt om. **File > Open recent** viser de seneste 10 åbnede filer, også efter genstart. **File > Save** gemmer ændringer over den aktive fil efter bekræftelse; **Save As** gemmer hele sporet til en ny fil.
+Vælg **File > Open** for at åbne en WAV-, MP3- eller FLAC-fil i sin egen fane. Under indlæsning vises fremdriften i en centreret popup. Luk en fane med krydset på fanen; ikke-gemte ændringer bliver du spurgt om. **File > Open recent** viser de seneste 10 åbnede filer, også efter genstart. **File > Save** gemmer ændringer over den aktive fil efter bekræftelse; **Save As** gemmer hele sporet til en ny fil.
 
 Play, Pause og Stop er altid tilgængelige i bjælken nederst. Klik og træk på bølgeformen for at markere et udsnit. **File > Save selection as...** gemmer kun markeringen i WAV-, MP3- eller FLAC-format. Hold **Ctrl** nede og klik for at flytte den nærmeste ende af markeringen. Et almindeligt klik placerer playhead. Musehjulet zoomer omkring markøren. Højre- eller midterklik og træk for at panorere.
 

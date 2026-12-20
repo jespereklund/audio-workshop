@@ -246,13 +246,27 @@ public partial class MainWindow : Window
 
         try
         {
-            BeginFileOperation($"Åbner: {Path.GetFileName(fullPath)}");
+            BeginLoadOperation(fullPath);
+            IProgress<LoadProgressUpdate> progress = new Progress<LoadProgressUpdate>(update =>
+            {
+                LoadProgressText.Text = update.Message;
+                LoadProgressBar.Value = Math.Clamp(update.Percent, 0, 100);
+                LoadProgressPercentText.Text = $"{Math.Round(update.Percent):0}%";
+            });
             var loaded = await Task.Run(() =>
             {
-                var audio = LoadAudio(fullPath);
-                var peaks = WaveformView.CreatePeaks(audio.Samples, audio.Channels);
+                var audio = LoadAudio(fullPath,
+                    fraction => progress.Report(new LoadProgressUpdate(
+                        "Indlæser lydfil...", fraction * 50)));
+                progress.Report(new LoadProgressUpdate("Forbereder bølgeform...", 50));
+                var peaks = WaveformView.CreatePeaks(audio.Samples, audio.Channels,
+                    fraction => progress.Report(new LoadProgressUpdate(
+                        "Forbereder bølgeform...", 50 + fraction * 50)));
                 return (Audio: audio, Peaks: peaks);
             });
+            LoadProgressText.Text = "Færdiggør...";
+            LoadProgressBar.Value = 100;
+            LoadProgressPercentText.Text = "100%";
             var waveform = new WaveformView();
             waveform.SetAudio(loaded.Audio.Samples, loaded.Audio.SampleRate,
                 loaded.Audio.Channels, loaded.Peaks);
@@ -402,10 +416,11 @@ public partial class MainWindow : Window
         }
     }
 
-    private (float[] Samples, int SampleRate, int Channels) LoadAudio(string path)
+    private (float[] Samples, int SampleRate, int Channels) LoadAudio(
+        string path, Action<double>? reportProgress = null)
     {
         if (Path.GetExtension(path).Equals(".flac", StringComparison.OrdinalIgnoreCase))
-            return LoadFlac(path);
+            return LoadFlac(path, reportProgress);
 
         using var reader = new AudioFileReader(path);
         var sampleRate = reader.WaveFormat.SampleRate;
@@ -414,20 +429,41 @@ public partial class MainWindow : Window
 
         var data = new List<float>();
         var buffer = new float[8192 * channels];
+        var totalSamples = reader.Length / sizeof(float);
+        long loadedSamples = 0;
+        var lastReportedPercent = -1;
         int read;
         while ((read = provider.Read(buffer, 0, buffer.Length)) > 0)
         {
             for (var i = 0; i < read; i++)
                 data.Add(buffer[i]);
+
+            loadedSamples += read;
+            ReportProgress();
         }
 
         var samples = data.ToArray();
         if (samples.Length == 0)
             throw new InvalidDataException("Filen indeholder ingen lyddata.");
+        reportProgress?.Invoke(1);
         return (samples, sampleRate, channels);
+
+        void ReportProgress()
+        {
+            if (reportProgress is null || totalSamples <= 0)
+                return;
+
+            var percent = (int)Math.Clamp(loadedSamples * 100d / totalSamples, 0, 100);
+            if (percent <= lastReportedPercent)
+                return;
+
+            lastReportedPercent = percent;
+            reportProgress(percent / 100d);
+        }
     }
 
-    private (float[] Samples, int SampleRate, int Channels) LoadFlac(string path)
+    private (float[] Samples, int SampleRate, int Channels) LoadFlac(
+        string path, Action<double>? reportProgress = null)
     {
         var decoder = new FlakeReader(path, null);
         try
@@ -437,6 +473,9 @@ public partial class MainWindow : Window
             var scale = Math.Pow(2, pcm.BitsPerSample - 1);
             var data = new List<float>();
             var buffer = new AudioBuffer(pcm, 4096);
+            var totalFrames = decoder.Length;
+            long loadedFrames = 0;
+            var lastReportedPercent = -1;
             int read;
             while ((read = decoder.Read(buffer, 4096)) > 0)
             {
@@ -446,12 +485,29 @@ public partial class MainWindow : Window
                     for (var channel = 0; channel < channels; channel++)
                         data.Add((float)(samples[frame, channel] / scale));
                 }
+
+                loadedFrames += read;
+                ReportProgress();
             }
 
             var decodedSamples = data.ToArray();
             if (decodedSamples.Length == 0)
                 throw new InvalidDataException("Filen indeholder ingen lyddata.");
+            reportProgress?.Invoke(1);
             return (decodedSamples, pcm.SampleRate, channels);
+
+            void ReportProgress()
+            {
+                if (reportProgress is null || totalFrames <= 0)
+                    return;
+
+                var percent = (int)Math.Clamp(loadedFrames * 100d / totalFrames, 0, 100);
+                if (percent <= lastReportedPercent)
+                    return;
+
+                lastReportedPercent = percent;
+                reportProgress(percent / 100d);
+            }
         }
         finally
         {
@@ -1026,9 +1082,20 @@ public partial class MainWindow : Window
         DocumentsTabs.IsEnabled = false;
     }
 
+    private void BeginLoadOperation(string path)
+    {
+        BeginFileOperation($"Åbner: {Path.GetFileName(path)}");
+        OperationProgress.Visibility = Visibility.Collapsed;
+        LoadProgressText.Text = "Indlæser lydfil...";
+        LoadProgressBar.Value = 0;
+        LoadProgressPercentText.Text = "0%";
+        LoadProgressPopup.Visibility = Visibility.Visible;
+    }
+
     private void EndFileOperation()
     {
         OperationProgress.Visibility = Visibility.Collapsed;
+        LoadProgressPopup.Visibility = Visibility.Collapsed;
         MainMenu.IsEnabled = true;
         DocumentsTabs.IsEnabled = true;
         _fileOperationInProgress = false;
@@ -1196,6 +1263,8 @@ public partial class MainWindow : Window
         public TabItem? Tab { get; set; }
         public TextBlock TabTitle { get; set; } = new();
     }
+
+    private sealed record LoadProgressUpdate(string Message, double Percent);
 
     private sealed record AudioEditState(
         float[] Samples,
